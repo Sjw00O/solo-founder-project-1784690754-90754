@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>斗地主小游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { background: #0a5c2a; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Microsoft YaHei', sans-serif; }
+        #game-container {
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            max-height: 860px;
+            background: #1a7a3a;
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+            position: relative;
+            overflow: hidden;
+            border: 3px solid #c8a050;
+        }
+        #table {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 8px;
+            position: relative;
+        }
+        .player-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 4px 0;
+        }
+        #ai-top { height: 22%; justify-content: flex-start; }
+        #ai-left { position: absolute; left: 4px; top: 30%; transform: translateY(-50%); width: 60px; height: 40%; justify-content: center; }
+        #ai-right { position: absolute; right: 4px; top: 30%; transform: translateY(-50%); width: 60px; height: 40%; justify-content: center; }
+        #player-bottom { height: 38%; justify-content: flex-end; }
+        .player-name {
+            color: #ffd700;
+            font-size: 14px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+            background: rgba(0,0,0,0.4);
+            padding: 2px 12px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+        .card-count {
+            color: #fff;
+            font-size: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 1px 8px;
+            border-radius: 8px;
+            margin-left: 6px;
+        }
+        .hand-cards {
+            display: flex;
+            justify-content: center;
+            gap: 2px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+            max-width: 100%;
+        }
+        .hand-cards .card {
+            width: 40px;
+            height: 56px;
+            background: #fff;
+            border-radius: 4px;
+            border: 1px solid #999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .hand-cards .card.selected {
+            transform: translateY(-10px);
+            border-color: #ff0;
+            box-shadow: 0 0 8px #ff0;
+        }
+        .hand-cards .card.back {
+            background: linear-gradient(135deg, #1a3a6a, #2a5a9a);
+            color: transparent;
+            border-color: #0a2a5a;
+        }
+        .card.red { color: #d32f2f; }
+        .card.black { color: #222; }
+        .card.joker-red { color: #d32f2f; background: #fff5f5; }
+        .card.joker-black { color: #222; background: #f0f0f0; }
+        .play-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            min-height: 70px;
+            padding: 6px 0;
+            flex: 1;
+        }
+        .play-area .played-cards {
+            display: flex;
+            gap: 2px;
+            padding: 4px 8px;
+            background: rgba(0,0,0,0.15);
+            border-radius: 8px;
+            min-width: 60px;
+            justify-content: center;
+        }
+        .play-area .played-cards .card {
+            width: 32px;
+            height: 44px;
+            background: #fff;
+            border-radius: 3px;
+            border: 1px solid #999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 12px;
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+        .play-area .played-cards .card.back {
+            background: linear-gradient(135deg, #1a3a6a, #2a5a9a);
+            color: transparent;
+            border-color: #0a2a5a;
+        }
+        #controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            padding: 8px 0;
+            flex-wrap: wrap;
+        }
+        #controls button {
+            padding: 8px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+            min-width: 70px;
+        }
+        #controls button:active { transform: scale(0.95); }
+        #btn-call { background: #ff9800; color: #fff; }
+        #btn-nocall { background: #607d8b; color: #fff; }
+        #btn-play { background: #4caf50; color: #fff; }
+        #btn-pass { background: #f44336; color: #fff; }
+        #btn-hint { background: #2196f3; color: #fff; }
+        #btn-restart { background: #9c27b0; color: #fff; }
+        #btn-call:hover, #btn-nocall:hover, #btn-play:hover, #btn-pass:hover, #btn-hint:hover, #btn-restart:hover { opacity: 0.85; }
+        #info-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            margin: 2px 0;
+            color: #fff;
+            font-size: 13px;
+        }
+        #info-bar .score { color: #ffd700; font-weight: bold; }
+        #message {
+            text-align: center;
+            color: #ffeb3b;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px #000;
+            padding: 4px;
+            min-height: 30px;
+        }
+        .landlord-badge {
+            background: #ff5722;
+            color: #fff;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            margin-left: 4px;
+        }
+        #ai-left .hand-cards { flex-direction: column; align-items: center; gap: 2px; }
+        #ai-left .hand-cards .card { width: 28px; height: 36px; font-size: 10px; }
+        #ai-right .hand-cards { flex-direction: column; align-items: center; gap: 2px; }
+        #ai-right .hand-cards .card { width: 28px; height: 36px; font-size: 10px; }
+        #ai-top .hand-cards .card { width: 34px; height: 46px; font-size: 11px; }
+        @media (max-width: 400px) {
+            .hand-cards .card { width: 32px; height: 44px; font-size: 11px; }
+            #ai-left .hand-cards .card, #ai-right .hand-cards .card { width: 22px; height: 30px; font-size: 8px; }
+            #ai-top .hand-cards .card { width: 28px; height: 38px; font-size: 10px; }
+            #controls button { padding: 6px 14px; font-size: 14px; min-width: 60px; }
+        }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <div id="table">
+        <div id="info-bar">
+            <span>🏆 积分: <span id="score-display" class="score">0</span></span>
+            <span>📊 胜: <span id="wins-display">0</span> 负: <span id="losses-display">0</span></span>
+            <span>🃏 牌局 <span id="hand-id">1</span></span>
+        </div>
+        <div id="message">准备开始</div>
+        <div id="ai-top" class="player-area">
+            <div><span class="player-name">AI-上</span><span class="card-count" id="top-count">17</span></div>
+            <div class="hand-cards" id="top-hand"></div>
+        </div>
+        <div style="display:flex; flex:1; position:relative;">
+            <div id="ai-left" class="player-area">
+                <div><span class="player-name">AI-左</span><span class="card-count" id="left-count">17</span></div>
+                <div class="hand-cards" id="left-hand"></div>
+            </div>
+            <div class="play-area" id="play-area">
+                <div class="played-cards" id="played-top"></div>
+                <div class="played-cards" id="played-left"></div>
+                <div class="played-cards" id="played-right"></div>
+                <div class="played-cards" id="played-player"></div>
+            </div>
+            <div id="ai-right" class="player-area">
+                <div><span class="player-name">AI-右</span><span class="card-count" id="right-count">17</span></div>
+                <div class="hand-cards" id="right-hand"></div>
+            </div>
+        </div>
+        <div id="player-bottom" class="player-area">
+            <div><span class="player-name">👤 我</span><span class="card-count" id="player-count">17</span></div>
+            <div class="hand-cards" id="player-hand"></div>
+        </div>
+        <div id="controls">
+            <button id="btn-call">叫地主</button>
+            <button id="btn-nocall">不叫</button>
+            <button id="btn-play" style="display:none;">出牌</button>
+            <button id="btn-pass" style="display:none;">不要</button>
+            <button id="btn-hint" style="display:none;">提示</button>
+            <button id="btn-restart" style="display:none;">重新开始</button>
+        </div>
+    </div>
+</div>
+<script>
+    // ==================== 核心游戏逻辑 ====================
+    const SUITS = ['♠', '♥', '♣', '♦'];
+    const RANKS = ['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
+    const RANK_VALUES = {3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,J:11,Q:12,K:13,A:14,2:15};
+    const JOKER_SMALL = {suit:'joker', rank:'small', value:16, display:'小王'};
+    const JOKER_BIG = {suit:'joker', rank:'big', value:17, display:'大王'};
+
+    let deck = [];
+    let playerHand = [];
+    let aiTopHand = [];
+    let aiLeftHand = [];
+    let aiRightHand = [];
+    let bottomCards = [];
+    let currentPlayer = 0; // 0=玩家, 1=AI上, 2=AI左, 3=AI右
+    let lastPlay = null;
+    let lastPlayer = -1;
+    let passCount = 0;
+    let gameState = 'idle'; // idle, calling, playing, ended
+    let landlord = -1;
+    let selectedCards = [];
+    let score = parseInt(localStorage.getItem('ddz_score')) || 0;
+    let wins = parseInt(localStorage.getItem('ddz_wins')) || 0;
+    let losses = parseInt(localStorage.getItem('ddz_losses')) || 0;
+    let handId = parseInt(localStorage.getItem('ddz_handId')) || 1;
+    let hintIndex = 0;
+    let currentHints = [];
+
+    // DOM 引用
+    const playerHandEl = document.getElementById('player-hand');
+    const topHandEl = document.getElementById('top-hand');
+    const leftHandEl = document.getElementById('left-hand');
+    const rightHandEl = document.getElementById('right-hand');
+    const playedPlayerEl = document.getElementById('played-player');
+    const playedTopEl = document.getElementById('played-top');
+    const playedLeftEl = document.getElementById('played-left');
+    const playedRightEl = document.getElementById('played-right');
+    const playerCountEl = document.getElementById('player-count');
+    const topCountEl = document.getElementById('top-count');
+    const leftCountEl = document.getElementById('left-count');
+    const rightCountEl = document.getElementById('right-count');
+    const messageEl = document.getElementById('message');
+    const scoreDisplay = document.getElementById('score-display');
+    const winsDisplay = document.getElementById('wins-display');
+    const lossesDisplay = document.getElementById('losses-display');
+    const handIdDisplay = document.getElementById('hand-id');
+    const btnCall = document.getElementById('btn-call');
+    const btnNocall = document.getElementById('btn-nocall');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPass = document.getElementById('btn-pass');
+    const btnHint = document.getElementById('btn-hint');
+    const btnRestart = document.getElementById('btn-restart');
+
+    // ==================== 工具函数 ====================
+    function createDeck() {
+        let d = [];
+        for (let suit of SUITS) {
+            for (let rank of RANKS) {
+                d.push({suit, rank, value: RANK_VALUES[rank], display: rank + suit});
+            }
+        }
+        d.push({...JOKER_SMALL});
+        d.push({...JOKER_BIG});
+        return d;
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function sortHand(hand) {
+        hand.sort((a, b) => {
+            if (a.value !== b.value) return a.value - b.value;
+            return SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+        });
+    }
+
+    function cardToDisplay(card) {
+        if (card.suit === 'joker') return card.display;
+        let color = (card.suit === '♥' || card.suit === '♦') ? 'red' : 'black';
+        return `<span class="${color}">${card.display}</span>`;
+    }
+
+    function renderCard(card, small = false) {
+        const div = document.createElement('div');
+        div.className = 'card';
+        if (card.suit === 'joker') {
+            div.className += card.rank === 'big' ? ' joker-red' : ' joker-black';
+        } else if (card.suit === '♥' || card.suit === '♦') {
+            div.className += ' red';
+        } else {
+            div.className += ' black';
+        }
+        div.innerHTML = card.display;
+        if (small) div.style.fontSize = '10px';
+        return div;
+    }
+
+    function renderBackCard() {
+        const div = document.createElement('div');
+        div.className = 'card back';
+        div.innerHTML = '?';
+        return div;
+    }
+
+    // ==================== 牌型判断 ====================
+    function getCardType(cards) {
+        if (!cards || cards.length === 0) return null;
+        const n = cards.length;
+        const values = cards.map(c => c.value).sort((a,b)=>a-b);
+        const counts = {};
+        values.forEach(v => counts[v] = (counts[v]||0)+1);
+        const countVals = Object.values(counts).sort((a,b)=>b-a);
+        const uniqueVals = Object.keys(counts).map(Number).sort((a,b)=>a-b);
+
+        // 单张
+        if (n === 1) return {type: 'single', rank: values[0], length: 1};
+        // 对子
+        if (n === 2 && values[0] === values[1]) return {type: 'pair', rank: values[0], length: 2};
+        // 三张
+        if (n === 3 && countVals[0] === 3) return {type: 'triple', rank: values[0], length: 3};
+        // 三带一
